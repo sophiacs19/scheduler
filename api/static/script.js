@@ -173,6 +173,8 @@ function renderCalendar(date) {
 
         datesContainer.appendChild(dateDiv);
     }
+
+    if (typeof decorateMoods === "function") decorateMoods(date); // mood colors (mood.js)
 }
 
 
