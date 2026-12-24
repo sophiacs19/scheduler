@@ -182,9 +182,9 @@ def fallback_wrapped(month, counts, total):
     """Used when Gemini is unavailable so the popup still says something kind."""
     top = max(counts, key=counts.get)
     return {
-        "summary": f"In {month} you checked in {total} day{'s' if total != 1 else ''}, "
-                   f"and '{top}' was your most common feeling.",
-        "encouragement": "Every check-in is a small act of self-care. Keep showing up for yourself!",
+        "summary": f"Across {total} day{'s' if total != 1 else ''} in {month}, "
+                   f"'{top}' was your most common feeling.",
+        "encouragement": "Whatever this month held, you made it through. Here's to the month ahead!",
         "source": "fallback",
     }
 
@@ -210,14 +210,25 @@ def emotions_wrapped():
         return jsonify(fallback_wrapped(month, counts, len(entries)))
 
     log = "\n".join(f"{d}: {e}" for d, e in entries)
+    tally = ", ".join(f"{e} x{n}" for e, n in sorted(counts.items(), key=lambda kv: -kv[1]))
     prompt = (
-        "You are a warm, supportive mental-health companion inside a calendar app. "
-        f"Here is the user's daily mood log for {month}:\n{log}\n\n"
+        "You are a warm, supportive friend writing a short end-of-month reflection for someone "
+        f"about how they felt during {month}.\n\n"
+        f"How they felt each day they noted it:\n{log}\n"
+        f"Totals: {tally}. Most recent feeling: {entries[-1][1]}.\n\n"
         "Reply with JSON containing exactly two keys:\n"
         '"summary": ONE short sentence (max 25 words) describing how their month went emotionally, '
-        "mentioning any notable pattern or shift.\n"
-        '"encouragement": ONE or two short sentences of genuine, specific encouragement for next month. '
-        "Speak directly to the user as 'you'. No medical advice, no emojis."
+        "based on the feelings above, mentioning any notable pattern or shift.\n"
+        '"encouragement": ONE or two short sentences of encouragement for the month ahead that respond '
+        "to THESE specific feelings: if the month was mostly hard (sad, anxious, angry, tired), validate "
+        "that and offer gentle hope; if it was mostly good (happy, calm), celebrate it and help them carry "
+        "it forward; if it was mixed, acknowledge both.\n\n"
+        "Rules:\n"
+        "- Speak directly to the person as 'you'. It should fit anyone, so make no assumptions about who they are.\n"
+        "- Talk only about their feelings and their life. Never mention an app, calendar, tracking, logging, "
+        "check-ins, data, entries, or building or creating anything.\n"
+        "- Avoid generic cliches such as 'be gentle with yourself'; make it feel personal to these feelings.\n"
+        "- No medical advice, no emojis."
     )
 
     try:
@@ -227,7 +238,7 @@ def emotions_wrapped():
         response = client.models.generate_content(
             model=os.environ.get('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
             contents=prompt,
-            config={"response_mime_type": "application/json"},
+            config={"response_mime_type": "application/json", "temperature": 1.0},
         )
         data = json.loads(response.text)
         return jsonify({
