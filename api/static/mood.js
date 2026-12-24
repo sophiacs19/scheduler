@@ -138,7 +138,7 @@ moodModal.addEventListener('click', e => { if (e.target === moodModal) showModal
 
 // ---------- Emotions Wrapped ----------
 // Cache: { 'YYYY-MM': { sig, summary, encouragement } } so Gemini is only called when that month's moods change
-let wrappedCache = JSON.parse(localStorage.getItem('emotionsWrapped') || '{}');
+let wrappedCache = JSON.parse(localStorage.getItem('emotionsWrappedV2') || '{}');
 let onWrappedClosed = null;
 
 async function showWrapped(year, month, onClose) {
@@ -190,7 +190,7 @@ async function showWrapped(year, month, onClose) {
         encEl.textContent = data.encouragement;
         if (data.source === 'gemini') {
             wrappedCache[mKey] = { sig, summary: data.summary, encouragement: data.encouragement };
-            localStorage.setItem('emotionsWrapped', JSON.stringify(wrappedCache));
+            localStorage.setItem('emotionsWrappedV2', JSON.stringify(wrappedCache));
         }
     } catch (err) {
         console.error('Emotions Wrapped failed:', err);
