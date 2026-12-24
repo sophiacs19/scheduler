@@ -1,9 +1,14 @@
 import os
+import json
 from flask import Flask, jsonify, request, send_from_directory
 import psycopg2
+from dotenv import load_dotenv
 
 # Initialize Flask app
 app = Flask(__name__)
+
+# Loads GEMINI_API_KEY from api/.env for local runs (on Vercel, set it as an environment variable)
+load_dotenv(os.path.join(app.root_path, '.env'))
 
 # Routes
 @app.route('/')
@@ -88,12 +93,13 @@ def update_task():
 
 
 # Database connection details
+# Read from api/.env locally, or from Vercel environment variables
 DB_CONFIG = {
-    'dbname': 'neondb',
-    'user': 'neondb_owner',
-    'password': 'jQ6iBJTAKL9d',
-    'host': 'ep-old-bush-a5chll5l-pooler.us-east-2.aws.neon.tech',  
-    'port': '5432',      
+    'dbname': os.environ.get('PGDATABASE'),
+    'user': os.environ.get('PGUSER'),
+    'password': os.environ.get('PGPASSWORD'),
+    'host': os.environ.get('PGHOST'),
+    'port': os.environ.get('PGPORT', '5432'),
 }
 
 def db_exec(sql, values=None):
@@ -129,7 +135,109 @@ def db_query(sql):
             connection.close()
 
 
+# ---------------------------------------------------------------------------
+# Mood tracking & Emotions Wrapped
+# ---------------------------------------------------------------------------
 
+# Must match the EMOTIONS list in static/mood.js
+EMOTIONS = {'happy', 'calm', 'okay', 'sad', 'anxious', 'angry', 'tired'}
+moods_table_ready = False
+
+def ensure_moods_table():
+    """Creates the moods table the first time it is needed. Existing tables are not touched."""
+    global moods_table_ready
+    if not moods_table_ready:
+        db_exec("""
+            CREATE TABLE IF NOT EXISTS moods (
+                user_id INTEGER NOT NULL,
+                date DATE NOT NULL,
+                emotion TEXT NOT NULL,
+                PRIMARY KEY (user_id, date)
+            )
+        """)
+        moods_table_ready = True
+
+@app.route('/moods/all')
+def get_all_moods():
+    ensure_moods_table()
+    return db_query("SELECT to_char(date, 'YYYY-MM-DD'), emotion FROM moods WHERE user_id = 1")
+
+@app.route('/moods/set', methods=['POST'])
+def set_mood():
+    ensure_moods_table()
+    moodItem = request.get_json(silent=True) or {}
+    if moodItem.get('emotion') not in EMOTIONS:
+        return jsonify({"message": "Unknown emotion"}), 400
+    sql = """
+        INSERT INTO moods (user_id, date, emotion) VALUES (%s, %s, %s)
+        ON CONFLICT (user_id, date) DO UPDATE SET emotion = EXCLUDED.emotion
+        """
+    affected = db_exec(sql, (1, moodItem.get('date'), moodItem['emotion']))
+    if affected == 1:
+        return jsonify({"message": "Mood saved!"}), 200
+    else:
+        return jsonify({"message": "Mood not saved"}), 500
+
+def fallback_wrapped(month, counts, total):
+    """Used when Gemini is unavailable so the popup still says something kind."""
+    top = max(counts, key=counts.get)
+    return {
+        "summary": f"In {month} you checked in {total} day{'s' if total != 1 else ''}, "
+                   f"and '{top}' was your most common feeling.",
+        "encouragement": "Every check-in is a small act of self-care. Keep showing up for yourself!",
+        "source": "fallback",
+    }
+
+@app.route('/emotionsWrapped', methods=['POST'])
+def emotions_wrapped():
+    body = request.get_json(silent=True) or {}
+    month = str(body.get('month', 'last month'))[:40]
+    moods = body.get('moods', {})
+    if not isinstance(moods, dict):
+        return jsonify({"error": "moods must be an object of date -> emotion"}), 400
+
+    # Keep only known emotions, at most one month's worth of days.
+    entries = sorted((str(d)[:10], e) for d, e in moods.items() if e in EMOTIONS)[:31]
+    if not entries:
+        return jsonify({"error": "no moods logged for this month"}), 400
+
+    counts = {}
+    for _, e in entries:
+        counts[e] = counts.get(e, 0) + 1
+
+    api_key = os.environ.get('GEMINI_API_KEY')
+    if not api_key:
+        return jsonify(fallback_wrapped(month, counts, len(entries)))
+
+    log = "\n".join(f"{d}: {e}" for d, e in entries)
+    prompt = (
+        "You are a warm, supportive mental-health companion inside a calendar app. "
+        f"Here is the user's daily mood log for {month}:\n{log}\n\n"
+        "Reply with JSON containing exactly two keys:\n"
+        '"summary": ONE short sentence (max 25 words) describing how their month went emotionally, '
+        "mentioning any notable pattern or shift.\n"
+        '"encouragement": ONE or two short sentences of genuine, specific encouragement for next month. '
+        "Speak directly to the user as 'you'. No medical advice, no emojis."
+    )
+
+    try:
+        from google import genai
+
+        client = genai.Client(api_key=api_key)
+        response = client.models.generate_content(
+            model=os.environ.get('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+            contents=prompt,
+            config={"response_mime_type": "application/json"},
+        )
+        data = json.loads(response.text)
+        return jsonify({
+            "summary": str(data["summary"]),
+            "encouragement": str(data["encouragement"]),
+            "source": "gemini",
+        })
+    except Exception as e:
+        app.logger.warning("Gemini call failed, using fallback: %s", e)
+        return jsonify(fallback_wrapped(month, counts, len(entries)))
 
 
 if __name__ == "__main__":

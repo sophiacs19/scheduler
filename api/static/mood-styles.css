@@ -1,0 +1,147 @@
+/* Mood tracking & Emotions Wrapped (see mood.js) */
+
+.mood-bar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 8px;
+  background-color: #fff;
+  font-size: 14px;
+}
+
+.mood-legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-left: 12px;
+  font-size: 12px;
+}
+
+.mood-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mood-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  display: inline-block;
+  border: 1px solid #bbb;
+}
+
+.mood-button {
+  background-color: #383838;
+  color: #fff;
+  border: none;
+  border-radius: 5px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.mood-button:hover {
+  background-color: #555;
+}
+
+.mood-link {
+  background: none;
+  border: none;
+  color: #383838;
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+/* Emoji shown in the top-right of a date block; clicks pass through to the block */
+.mood-emoji {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  font-size: 18px;
+  pointer-events: none;
+}
+
+.mood-modal {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 1100;
+  justify-content: center;
+  align-items: center;
+}
+
+.mood-modal-content {
+  background: #fff;
+  color: #222;
+  border-radius: 10px;
+  padding: 24px;
+  width: 400px;
+  max-width: 92vw;
+  text-align: center;
+}
+
+.mood-modal-content h2 {
+  margin-bottom: 12px;
+}
+
+.emoji-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 16px 0 12px;
+}
+
+.emoji-option {
+  width: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  color: #222;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.emoji-option .emoji {
+  font-size: 30px;
+}
+
+.emoji-option:hover {
+  border-color: #383838;
+}
+
+.wrapped-content {
+  background: linear-gradient(135deg, #fdfbfb 0%, #e8e3ff 100%);
+}
+
+.wrapped-strip {
+  display: flex;
+  height: 18px;
+  border-radius: 9px;
+  overflow: hidden;
+  margin: 12px 0;
+  background: #eee;
+}
+
+.wrapped-summary {
+  font-size: 17px;
+  font-weight: bold;
+  margin-bottom: 10px;
+}
+
+.wrapped-encouragement {
+  font-style: italic;
+  color: #444;
+  margin-bottom: 16px;
+}
